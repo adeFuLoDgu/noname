@@ -1811,19 +1811,19 @@ const skills = {
 		},
 	},
 	//OL界朱然 by WeiqiaoCode
-	ol_jie_danshou: {
+	oldanshou: {
 		audio: "xindanshou",
 		enable: "phaseUse",
 		filter(event, player) {
-			return player.countCards("he") > 0 && lib.skill.ol_jie_danshou.getChoices(player).length > 0;
+			return player.hasCards("he") && lib.skill.oldanshou.getChoices(player).length > 0;
 		},
 		getChoices(player) {
-			const used = player.getStorage("ol_jie_danshou_used");
+			const used = player.getStorage("oldanshou_used");
 			const choices = [];
-			if (!used.includes(1) && game.hasPlayer(target => target.countDiscardableCards(player, "he") > 0)) {
+			if (!used.includes(1) && game.hasPlayer(target => target.hasDiscardableCards(player, "he"))) {
 				choices.push(["弃置其一张牌", 1]);
 			}
-			if (!used.includes(2) && game.hasPlayer(target => target != player && target.countGainableCards(player, "he") > 0)) {
+			if (!used.includes(2) && game.hasPlayer(target => target != player && target.hasGainableCards(player, "he"))) {
 				choices.push(["获得其一张牌", 2]);
 			}
 			if (!used.includes(3)) {
@@ -1835,7 +1835,7 @@ const skills = {
 			return choices;
 		},
 		async content(event, trigger, player) {
-			const choices = lib.skill.ol_jie_danshou.getChoices(player);
+			const choices = lib.skill.oldanshou.getChoices(player);
 			if (!choices.length) {
 				return;
 			}
@@ -1850,10 +1850,10 @@ const skills = {
 				.chooseTarget("胆守：请选择一名角色", true, (card, player, target) => {
 					const index = get.event().index;
 					if (index == 1) {
-						return target.countDiscardableCards(player, "he") > 0;
+						return target.hasDiscardableCards(player, "he");
 					}
 					if (index == 2) {
-						return target != player && target.countGainableCards(player, "he") > 0;
+						return target != player && target.hasGainableCards(player, "he");
 					}
 					return true;
 				})
@@ -1877,8 +1877,8 @@ const skills = {
 				return;
 			}
 			const target = targetResult.targets[0];
-			player.addTempSkill("ol_jie_danshou_used", "phaseUseEnd");
-			player.markAuto("ol_jie_danshou_used", [index]);
+			player.addTempSkill("oldanshou_used", "phaseUseEnd");
+			player.markAuto("oldanshou_used", [index]);
 			player.line(target);
 			if (index == 1) {
 				await player.discardPlayerCard(target, "he", true);
@@ -10935,6 +10935,16 @@ const skills = {
 		filterCard(card) {
 			return get.type(card) != "basic";
 		},
+		check(card) {
+			const val = get.value(card);
+			if (ui.selected.cards?.length) {
+				const val2 = get.value(ui.selected.cards[0]);
+				if (val2 < 0 && val > 0) {
+					return 0;
+				}
+			}
+			return 8 - val;
+		},
 		selectCard: [1, 2],
 		position: "he",
 		lose: false,
@@ -10991,6 +11001,19 @@ const skills = {
 			used: {
 				charlotte: true,
 				onremove: true,
+			},
+		},
+		ai: {
+			order: 5,
+			result: {
+				player: 0,
+				target(player, target) {
+					const cards = ui.selected.cards;
+					if (!cards?.length) {
+						return 0;
+					}
+					return Math.sign(get.value(cards, target));
+				},
 			},
 		},
 	},
@@ -11076,6 +11099,20 @@ const skills = {
 					next.set("addCount", false);
 					next.set("logSkill", event.name);
 					await next;
+				},
+			},
+		},
+		ai: {
+			order: 10,
+			result: {
+				target(player, target) {
+					if (get.attitude(player, target) >= 0) {
+						return 0;
+					}
+					if (player.canUse("sha", target, false, false)) {
+						return -Math.sign(get.effect_use(target, { name: "sha", isCard: true }, player, player));
+					}
+					return 0;
 				},
 			},
 		},
@@ -14077,7 +14114,7 @@ const skills = {
 						.set("complexSelect", true)
 						.set("sourcex", target2)
 						.forResult();
-					if (result.bool) {
+					if (result?.bool) {
 						return;
 					}
 				}
