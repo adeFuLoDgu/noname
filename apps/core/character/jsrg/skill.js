@@ -10535,7 +10535,7 @@ const skills = {
 			let result = await player.chooseToCompare(target).forResult();
 			if (result.bool) {
 				target.skip("phaseDraw");
-				target.addTempSkill("yizheng2", { player: "phaseDrawSkipped" });
+				target.addTempSkill("jsrgyizheng_mark", { player: "phaseDrawSkipped" });
 				return;
 			}
 
@@ -10580,6 +10580,13 @@ const skills = {
 					}
 					return 0;
 				},
+			},
+		},
+		subSkill: {
+			mark: {
+				charlotte: true,
+				mark: true,
+				intro: { content: "跳过下一个摸牌阶段" },
 			},
 		},
 	},
