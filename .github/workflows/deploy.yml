@@ -129,6 +129,7 @@ jobs:
           packageManager: pnpm
           command: pages deploy ./dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Clean up old Cloudflare Pages Deployments
         uses: mfinelli/cloudflare-pages-cleanup@v1
         with:
