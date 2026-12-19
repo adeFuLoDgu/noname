@@ -284,7 +284,7 @@ const skills = {
 				return;
 			}
 			if (!cailian) {
-				cailian = game.createCard2("ol_cailian", "none", null);
+				cailian = game.createCard2("ol_cailian", "heart", 1);
 				player.$gain2(cailian, false);
 				await game.delayx();
 			}
@@ -1148,7 +1148,6 @@ const skills = {
 					let next;
 					if (!list.length || (adjacent(list[list.length - 1], index) && straight(list[0], index))) next = list.concat(index);
 					else next = [index];
-					if (next.length > 5) next = [index];
 					publish(next);
 					return true;
 				};
@@ -1399,221 +1398,70 @@ const skills = {
 						lib.skill.olshilun.helperAction(player, gid, "hide");
 					},
 				},
-				trigger: { player: ["changeSkillsBegin", "useSkill", "logSkillBegin", "phaseUseEnd", "damageEnd", "phaseJieshuBegin"] },
+				trigger: { player: ["changeSkillsBegin", "useSkillAfter", "logSkill"] },
 				filter(event, player) {
 					if (event.name === "changeSkills") return event.removeSkill?.some(skill => player.additionalSkills.olshilun?.includes(skill));
-					if (event.name === "phaseUse" || event.name === "damage" || event.name === "phaseJieshu") {
-						if (!player.storage.olshilun_use) return false;
-						return Object.keys(player.storage.olshilun_use).some(skill => player.storage.olshilun_use[skill] === event);
-					}
-					const info = get.info(event.skill);
-					if (!info || info.charlotte) return false;
-					const skill = get.sourceSkillFor(event);
-					return player.additionalSkills.olshilun?.includes(skill);
+					return player.additionalSkills.olshilun?.includes(get.sourceSkillFor(event));
 				},
 				silent: true,
 				async content(event, trigger, player) {
-					if (trigger.name === "changeSkills") {
-						trigger._olshilun_remove = true;
-						for (const skill of trigger.removeSkill) {
-							if (player.storage.olshilun_use?.[skill]) {
-								delete player.storage.olshilun_use[skill];
-								game.broadcast((player, storage) => (player.storage = storage), player, player.storage);
-							}
-						}
-					} else if (trigger.name === "phaseUse" || trigger.name === "damage" || trigger.name === "phaseJieshu") {
-						const skills = Object.keys(player.storage.olshilun_use).filter(skill => player.storage.olshilun_use[skill] === trigger);
-						for (const skill of skills) {
-							if (player.storage.olshilun_use?.[skill]) {
-								delete player.storage.olshilun_use[skill];
-								game.broadcast((player, storage) => (player.storage = storage), player, player.storage);
-							}
-						}
-					} else await player.removeAdditionalSkills("olshilun", get.sourceSkillFor(trigger));
+					if (trigger.name === "changeSkills") trigger._olshilun_remove = trigger.removeSkill.filter(skill => player.additionalSkills.olshilun?.includes(skill)).length;
+					else await player.removeAdditionalSkills("olshilun", get.sourceSkillFor(trigger));
 				},
 			},
 			use: {
 				charlotte: true,
 				init(player, skill) {
-					player.storage[skill] ??= { event: [] };
 					player.addSkillBlocker(skill);
 				},
-				skillBlocker(skill, player) {
-					return player.additionalSkills.olshilun?.includes(skill) && !player.storage.olshilun_use?.[skill];
+				trigger: { player: ["useSkill", "logSkillBegin"] },
+				filter(event, player) {
+					return player.additionalSkills.olshilun?.includes(get.sourceSkillFor(event));
 				},
-				onChooseToUse(event) {
-					if (event.type === "phase" && !game.online && !event._olshilun_init) {
-						event._olshilun_init = true;
-						const player = event.player;
-						if (Array.isArray(player.additionalSkills.olshilun)) {
-							let skills = player.additionalSkills.olshilun.slice();
-							game.expandSkills(skills);
-							for (const name of skills) {
-								const info = lib.skill[name];
-								if (info?.onChooseToUse) info.onChooseToUse(event);
-							}
-						}
-					}
-				},
-				enable: "phaseUse",
-				trigger: { player: ["phaseJieshuBegin", "damageEnd"] },
-				filter(event, player, name) {
-					if (!Array.isArray(player.additionalSkills.olshilun)) return false;
-					if (event.name === "chooseToUse") {
-						if (player.storage.olshilun_use?.event.includes(event.getParent())) return false;
-						return player.additionalSkills.olshilun.some(skillx => {
-							let skills = [skillx];
-							game.expandSkills(skills);
-							return skills.some(skill => {
-								const info = lib.skill[skill];
-								if (!info?.enable || info.charlotte || info.silent || info.juexingji || info.hiddenSkill || info.dutySkill || (info.zhuSkill && !player.isZhu2())) return false;
-								if (info.enable === "phaseUse" || (Array.isArray(info.enable) && info.enable.includes("phaseUse"))) {
-									if (info.filter) {
-										try {
-											const bool = info.filter(event, player);
-											if (!bool) return false;
-										} catch (e) {
-											return false;
-										}
-									} else if (info.viewAs && typeof info.viewAs !== "function") {
-										try {
-											if (event.filterCard && !event.filterCard(info.viewAs, player, event)) return false;
-											if (info.viewAsFilter && info.viewAsFilter(player) === false) return false;
-										} catch (e) {
-											return false;
-										}
-									}
-									return true;
-								}
-							});
-						});
-					}
-					if (player.storage.olshilun_use?.event.includes(event)) return false;
-					return player.additionalSkills.olshilun.some(skillx => {
-						let skills = [skillx];
-						game.expandSkills(skills);
-						return skills.some(skill => {
-							const info = lib.skill[skill];
-							if (!info?.trigger?.player || info.silent || info.juexingji || info.hiddenSkill || info.dutySkill || (info.zhuSkill && !player.isZhu2())) return false;
-							if (info.trigger.player === name || (Array.isArray(info.trigger.player) && info.trigger.player.includes(name))) {
-								if (info.filter) {
-									try {
-										const bool = info.filter(event, player, name);
-										if (!bool) return false;
-									} catch (e) {
-										return false;
-									}
-								}
-								return true;
-							}
-						});
-					});
-				},
-				prompt(event, player) {
-					event = event || get.event();
-					player = player || event.player;
-					return event.name === "chooseToUse" ? "选择一个“评鉴”技能发动" : get.prompt("olshilun");
-				},
-				prompt2: () => "选择一个“评鉴”技能发动",
-				popup: false,
-				delay: 0,
+				silent: true,
 				async content(event, trigger, player) {
-					let skills;
-					let evt = event.getParent(2);
-					if (!trigger) {
-						player.storage[event.name].event.push(evt.getParent());
-						game.broadcast((player, storage) => (player.storage = storage), player, player.storage);
-						skills = player.additionalSkills.olshilun.filter(skillx => {
-							let skills = [skillx];
-							game.expandSkills(skills);
-							return skills.some(skill => {
-								const info = lib.skill[skill];
-								if (!info?.enable || info.charlotte || info.silent || info.juexingji || info.hiddenSkill || info.dutySkill || (info.zhuSkill && !player.isZhu2())) return false;
-								if (info.enable === "phaseUse" || (Array.isArray(info.enable) && info.enable.includes("phaseUse"))) {
-									if (info.filter) {
-										try {
-											const bool = info.filter(evt, player);
-											if (!bool) return false;
-										} catch (e) {
-											return false;
-										}
-									} else if (info.viewAs && typeof info.viewAs !== "function") {
-										try {
-											if (evt.filterCard && !evt.filterCard(info.viewAs, player, evt)) return false;
-											if (info.viewAsFilter && info.viewAsFilter(player) === false) return false;
-										} catch (e) {
-											return false;
-										}
-									}
-									return true;
-								}
-							});
-						});
-					} else {
-						let name = event.triggername;
-						player.storage[event.name].event.push(trigger);
-						game.broadcast((player, storage) => (player.storage = storage), player, player.storage);
-						skills = player.additionalSkills.olshilun.filter(skillx => {
-							let skills = [skillx];
-							game.expandSkills(skills);
-							return skills.some(skill => {
-								const info = lib.skill[skill];
-								if (!info?.trigger?.player || info.silent || info.juexingji || info.hiddenSkill || info.dutySkill || (info.zhuSkill && !player.isZhu2())) return false;
-								if (info.trigger.player === name || (Array.isArray(info.trigger.player) && info.trigger.player.includes(name))) {
-									if (info.filter) {
-										try {
-											const bool = info.filter(trigger, player, name);
-											if (!bool) return false;
-										} catch (e) {
-											return false;
-										}
-									}
-									return true;
-								}
-							});
-						});
-					}
-					const result = await player
-						.chooseButton({
-							createDialog: [
-								"世论：选择一个“评鉴”技能发动",
-								[
-									skills.map(skill => {
-										return [skill, '<div class="popup text" style="width:calc(100% - 10px);display:inline-block"><div class="skill">【' + get.translation(skill) + "】</div><div>" + lib.translate[skill + "_info"] + "</div></div>"];
-									}),
-									"textbutton",
-								],
-							],
-							forced: true,
-							ai: () => 1 + Math.random(),
-						})
-						.forResult();
-					if (result?.bool && result.links?.length) {
-						const skill = result.links[0];
-						player.addTempSkill(skill);
-						player.storage[event.name][skill] = trigger || evt.getParent();
-						game.broadcast((player, storage) => (player.storage = storage), player, player.storage);
-					}
+					player.addTempSkill("olshilun_ban");
+					player.markAuto("olshilun_ban", [trigger.getParent("trigger", true)?._trigger?.name ?? "phaseUse"]);
 				},
-				ai: {
-					order(item, player) {
-						return get.order("olshilun", player) - 0.1;
+				skillBlocker(skill, player) {
+					if (!player.additionalSkills.olshilun?.includes(skill)) return false;
+					const event = get.event(); //孩子们你们可以猜一下为什么用了hookTrigger.block还要补写skillBlocker，答对有肘
+					if (event.name !== "chooseToUse" || event.getParent().name !== "phaseUse" || event.getParent().player !== player) return false;
+					return player.getStorage("olshilun_ban").includes("phaseUse");
+				},
+				hookTrigger: {
+					block(event, player, name, skill) {
+						if (!player.additionalSkills.olshilun?.includes(get.sourceSkillFor(skill))) return false;
+						if (event.player !== player || (!["phaseJieshuBegin", "damageEnd"].includes(name) && event.name !== "chooseToUse")) return true;
+						if (event.name === "chooseToUse" && (event.getParent().name !== "phaseUse" || event.getParent().player !== player)) return true;
+						return player.getStorage("olshilun_ban").includes(event.name === "chooseToUse" ? "phaseUse" : event.name);
 					},
-					result: { player: 1 },
 				},
+			},
+			ban: {
+				charlotte: true,
+				onremove: true,
 			},
 		},
 	},
 	olzhuoming: {
 		audio: 2,
-		trigger: {
-			source: "damageSource",
-			player: "damageEnd",
-			global: "changeSkillsAfter",
-		},
-		filter(event, player, name) {
-			if (event.name === "changeSkills") return event._olshilun_remove;
-			if (player.getHistory(name === "damageSource" ? "sourceDamage" : "damage").indexOf(event) !== 0) return false;
+		trigger: { global: ["changeSkillsAfter", "damageBegin3"] },
+		filter(event, player) {
+			if (event.name === "changeSkills") return typeof event._olshilun_remove === "number" && event._olshilun_remove > 0;
+			if (![event.source, event.player].includes(player)) return false;
+			if (
+				game
+					.getGlobalHistory(
+						"everything",
+						evt => {
+							return evt.name === "damage" && evt[event.source === player ? "source" : "player"] === player;
+						},
+						event
+					)
+					.indexOf(event) !== 0
+			)
+				return false;
 			return player.additionalSkills.olshilun?.some(skill => {
 				return game.hasPlayer(target => {
 					if (target === player) return false;
@@ -1661,7 +1509,7 @@ const skills = {
 			}
 		},
 		async content(event, trigger, player) {
-			if (trigger.name === "changeSkills") await player.draw();
+			if (trigger.name === "changeSkills") await player.draw(trigger._olshilun_remove);
 			else {
 				const target = event.targets[0];
 				const skill = event.cost_data;
@@ -5129,24 +4977,57 @@ const skills = {
 	},
 	//皇甫嵩
 	olyanjing: {
-		audio: 2,
-		trigger: {
-			player: "phaseZhunbeiBegin",
+		onChooseTarget(event, player) {
+			event.targetprompt2.add(target => {
+				if (
+					event.getParent().skill !== "olyanjing" ||
+					!(() => {
+						if (target.classList.contains("selected") || target.classList.contains("selectable")) return true;
+						return target === player && ui.selected.targets.length > 0;
+					})()
+				)
+					return;
+				if (target !== player) return target.getHp() - 2 >= 0 ? get.translation(lib.phaseName[target.getHp() - 2]) : "";
+				if (_status.currentPhase === player) {
+					const phase = event.getParent("phase");
+					if (phase.num + 1 < phase.phaseList.length) {
+						return phase.phaseList
+							.slice(phase.num + 1, phase.num + ui.selected.targets[0].getHp())
+							.map(get.translation)
+							.join("<br>");
+					}
+				}
+			});
 		},
+		audio: 2,
+		trigger: { player: "phaseZhunbeiBegin" },
 		async cost(event, trigger, player) {
 			event.result = await player
 				.chooseTarget({
-					prompt: get.prompt2(event.skill),
-					filterTarget: lib.filter.all,
+					prompt: get.prompt(event.skill),
+					prompt2: `${get.translation(`${event.skill}_info`)}<br><span class='firetext'>选中角色后会以其体力值-1的数值显示你与其可能跳过的阶段，仅供参考</span>`,
+					filterTarget(card, player, target) {
+						return target !== player && !ui.selected.targets.length;
+					},
+					selectTarget: [1, 2],
+					complexTarget: true,
 					ai(target) {
 						const player = get.player();
-						if (target.getHp() > 2) {
-							return 0;
+						let effect = get.damageEffect(target, player, player, "fire");
+						if (_status.currentPhase === player) {
+							const phase = get.event().getParent("phase");
+							const phaseList = phase.phaseList.slice(phase.num + 1, phase.num + target.getHp());
+							if (phaseList.includes("phaseJudge")) effect -= player.getCards("j", card => !lib.card[card.name].noEffect).reduce((sum, card) => sum + get.effect(player, card, player, player), 0);
+							if (phaseList.includes("phaseDraw")) effect += get.effect(player, { name: "bingliang" }, player, player);
+							if (phaseList.includes("phaseUse")) effect += get.effect(player, { name: "lebu" }, player, player);
 						}
-						if (target.getHp() == 2 && player.countCards("h") < 2) {
-							return 0;
+						if (target.getHp() - 2 >= 0) {
+							const phase = lib.phaseName[target.getHp() - 2];
+							if (phase === "phaseJudge") effect -= target.getCards("j", card => !lib.card[card.name].noEffect).reduce((sum, card) => sum + get.effect(target, card, target, player), 0);
+							if (phase === "phaseDraw") effect += get.effect(target, { name: "bingliang" }, target, player);
+							if (phase === "phaseUse") effect += get.effect(target, { name: "lebu" }, target, player);
 						}
-						return get.damageEffect(target, player, player, "fire");
+						return effect;
 					},
 				})
 				.forResult();
@@ -5155,31 +5036,52 @@ const skills = {
 			const {
 				targets: [target],
 			} = event;
-			player.addTempSkill(`${event.name}_skip`);
-			player.addMark(`${event.name}_skip`, target.getHp(), false);
 			await target.damage({ nature: "fire" });
+			if (!target?.isIn()) return;
+			const xValue = target.getHp();
+			if (_status.currentPhase === player) {
+				player.addTempSkill(`${event.name}_skip`);
+				player.setMark(`${event.name}_skip`, xValue, false);
+			}
+			target.addTempSkill(`${event.name}_targetSkip`, { player: "phaseAfter" });
+			target.setMark(`${event.name}_targetSkip`, xValue, false);
 		},
 		subSkill: {
 			skip: {
 				charlotte: true,
-				forced: true,
-				popup: false,
 				onremove: true,
-				intro: {
-					content: "还需跳过#个阶段",
-				},
-				trigger: {
-					player: "phaseAnyBefore",
-				},
+				intro: { content: "跳过下#个阶段" },
+				trigger: { player: "phaseAnyBefore" },
 				filter(event, player) {
 					return player.hasMark("olyanjing_skip");
 				},
+				forced: true,
+				popup: false,
 				async content(event, trigger, player) {
-					game.log(player, "跳过了", `#g${get.translation(trigger)}`);
 					player.removeMark(event.name, 1, false);
-					if (!player.hasMark(event.name)) {
-						player.removeSkill(event.name);
-					}
+					if (!player.hasMark(event.name)) player.removeSkill(event.name);
+					game.log(player, "跳过了", `#g${get.translation(trigger)}`);
+					trigger.cancel();
+				},
+			},
+			targetSkip: {
+				charlotte: true,
+				onremove: true,
+				trigger: { player: "phaseAnyBefore" },
+				intro: {
+					markcount: () => false,
+					content: "跳过下回合第#个阶段",
+				},
+				filter(event, player) {
+					const evt = event.getParent("phase");
+					if (_status.currentPhase !== player || evt.player !== player) return false;
+					return player.countMark("olyanjing_targetSkip") - 1 === evt.num;
+				},
+				forced: true,
+				popup: false,
+				async content(event, trigger, player) {
+					player.removeSkill(event.name);
+					game.log(player, "跳过了", `#g${get.translation(trigger)}`);
 					trigger.cancel();
 				},
 			},
@@ -5192,29 +5094,28 @@ const skills = {
 		marktext: "☯",
 		intro: {
 			content(storage, player) {
-				return `每回合结束时，若本回合有角色受到过属性伤害，你可以${!storage ? "摸两张牌" : "使用一张【杀】"}`;
+				return `每回合结束时，若本回合你受到过伤害或有角色受到过属性伤害，你可以${!storage ? "摸两张牌" : "使用一张牌"}`;
 			},
 		},
-		trigger: {
-			global: "phaseEnd",
-		},
+		trigger: { global: "phaseEnd" },
 		filter(event, player) {
-			return game.hasGlobalHistory("changeHp", evt => {
-				return evt.getParent()?.name == "damage" && evt.getParent()?.hasNature();
-			});
+			return player.hasSkill("olfenyue_mark");
 		},
 		direct: true,
+		frequent: true,
+		clearTime: true,
 		async content(event, trigger, player) {
 			const bool = player.storage[event.name];
 			if (!bool) {
 				const result = await player
 					.chooseBool({
 						prompt: get.prompt(event.name),
-						prompt2: get.skillInfoTranslation(event.name, player, false),
+						prompt2: "摸两张牌",
 						choice: true,
+						frequentSkill: event.name,
 					})
 					.forResult();
-				if (result.bool) {
+				if (result?.bool) {
 					player.logSkill(event.name);
 					player.changeZhuanhuanji(event.name);
 					await player.draw({ num: 2 });
@@ -5223,20 +5124,47 @@ const skills = {
 				await player
 					.chooseToUse({
 						prompt: get.prompt(event.name),
-						prompt2: get.skillInfoTranslation(event.name, player, false),
-						filterCard(card, player) {
-							if (get.itemtype(card) != "card" || get.name(card) != "sha") {
-								return false;
-							}
-							return lib.filter.filterCard.call(this, card, player);
-						},
+						prompt2: "使用一张牌",
+						addCount: false,
 					})
-					.set("onresult", result => {
+					.set("onresult", () => {
 						const player = get.player();
 						player.logSkill("olfenyue");
 						player.changeZhuanhuanji("olfenyue");
 					});
 			}
+		},
+		init(player, skill) {
+			player.addSkill(`${skill}_load`);
+		},
+		onremove(player, skill) {
+			player.removeSkill(`${skill}_load`);
+		},
+		subSkill: {
+			load: {
+				//写子技能的原因是OL实际结算为受伤后若受伤角色存活则挂标记，有标记即可发动技能，历史办不到，孩子们不要看到这里就改了
+				charlotte: true,
+				trigger: { global: "damage" },
+				filter(event, player) {
+					if (!event.player.isIn()) return false;
+					return event.player === player || event.hasNature();
+				},
+				silent: true,
+				async content(event, trigger, player) {
+					player.addTempSkill("olfenyue_mark");
+				},
+			},
+			mark: {
+				charlotte: true,
+				init(player, skill) {
+					player.addTip(skill, get.translation(skill));
+				},
+				onremove(player, skill) {
+					player.removeTip(skill);
+				},
+				mark: true,
+				intro: { content: "已满足发动条件" },
+			},
 		},
 	},
 	//逄纪
@@ -31091,35 +31019,26 @@ const skills = {
 			return player != event.player && event.targets?.includes(player) && player.hasCards("h");
 		},
 		prompt2(event, player) {
-			const hssuits = player.getCards("h").map(card => get.suit(card)),
-				cards = event.cards.filterInD(),
-				suits = cards.map(card => get.suit(card));
+			const hssuits = player.getCards("h").map(card => get.suit(card));
+			const cards = event.cards.filterInD().filter(card => !hssuits.includes(get.suit(card)));
 			if (!cards.length) {
-				return "展示所有手牌，然后无事发生";
-			}
-			if (!suits.some(suit => !hssuits.includes(suit))) {
 				return "展示所有手牌，然后无事发生";
 			}
 			return '展示所有手牌，然后<span class="yellowtext">获得' + get.translation(cards) + "</span>";
 		},
 		check(event, player) {
-			const hssuits = player.getCards("h").map(card => get.suit(card)),
-				cards = event.cards.filterInD(),
-				suits = cards.map(card => get.suit(card));
+			const hssuits = player.getCards("h").map(card => get.suit(card));
+			const cards = event.cards.filterInD().filter(card => !hssuits.includes(get.suit(card)));
 			if (!cards.length) {
-				return false;
-			}
-			if (!suits.some(suit => !hssuits.includes(suit))) {
 				return false;
 			}
 			return true;
 		},
 		async content(event, trigger, player) {
 			await player.showHandcards(get.translation(player) + "发动了【约俭】");
-			const hssuits = player.getCards("h").map(card => get.suit(card)),
-				cards = trigger.cards.filterInD(),
-				suits = cards.map(card => get.suit(card));
-			if (cards.length && suits.some(suit => !hssuits.includes(suit))) {
+			const hssuits = player.getCards("h").map(card => get.suit(card));
+			const cards = trigger.cards.filterInD().filter(card => !hssuits.includes(get.suit(card)));
+			if (cards.length) {
 				await player.gain({ cards, animate: "gain2" });
 			}
 		},

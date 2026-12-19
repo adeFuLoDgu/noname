@@ -181,7 +181,7 @@ const skills = {
 			await player.loseToDiscardpile(cards);
 			const result = await player
 				.chooseControl({
-					prompt: `权计：令${get.translation(target)}摸两张牌或对其造成一点伤害`,
+					prompt: `权计：令${get.translation(target)}摸两张牌或对其造成1点伤害`,
 					controls: ["摸牌", "伤害"],
 					choice: get.damageEffect(target, player, player) > 0 ? 1 : 0,
 				})
@@ -3352,12 +3352,10 @@ const skills = {
 	//界曹节
 	olshouxi: {
 		audio: 2,
-		trigger: {
-			target: "useCardToTargeted",
-		},
+		trigger: { target: "useCardToTargeted" },
 		usable: 1,
 		filter(event, player) {
-			return get.is.damageCard(event.card) && player.countDiscardableCards(player, "he", card => get.is.damageCard(card)) > 0;
+			return get.is.damageCard(event.card) && player.hasDiscardableCards(player, "he", card => get.is.damageCard(card));
 		},
 		async cost(event, trigger, player) {
 			const { player: source, card } = trigger;
@@ -3367,7 +3365,13 @@ const skills = {
 					selectCard: [1, Infinity],
 					position: "he",
 					chooseonly: true,
-					filterCard: card => get.is.damageCard(card),
+					complexCard: true,
+					filterCard(card) {
+						if (!ui.selected.cards?.length) {
+							return get.is.damageCard(card);
+						}
+						return true;
+					},
 					ai(card) {
 						const { sourcex, cardx, player } = get.event();
 						if (get.effect(player, cardx, sourcex, player) >= 0 || get.damageEffect(sourcex, player, player) <= 0) {
@@ -3414,7 +3418,8 @@ const skills = {
 		async content(event, trigger, player) {
 			const { targets } = event;
 			await game.asyncDraw(targets.sortBySeat());
-			const num = targets.filter(target => target.countCards("h") > target.getHp()).length;
+			//const num = targets.filter(target => target.countCards("h") > target.getHp()).length;
+			const num = targets.length;
 			if (num > 0) {
 				player.addTempSkill(`${event.name}_effect`, { player: "phaseBeforeStart" });
 				player.addMark(`${event.name}_effect`, num, false);

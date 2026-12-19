@@ -15903,6 +15903,7 @@ export class Player extends HTMLDivElement {
 							return true;
 						}
 					};
+					cardx._destroyed_VirtuaWrapper = cardx.destroyed;
 				}
 				const suit = get.translation(cardx.suit),
 					number = get.strNumber(cardx.number);
