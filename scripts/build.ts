@@ -1,19 +1,9 @@
-import { spawnSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import fs from "node:fs/promises";
-spawnSync("pnpm -F noname... build", {
-	shell: true,
-	stdio: "inherit",
-});
 
-spawnSync("pnpm -F @noname/server build", {
-	shell: true,
-	stdio: "inherit",
-});
-
-spawnSync("pnpm -F ./packages/extension/** build", {
-	shell: true,
-	stdio: "inherit",
-});
+execSync("pnpm -F noname... build", { stdio: "inherit" });
+execSync("pnpm -F @noname/server build", { stdio: "inherit" });
+execSync('pnpm -F "./packages/extension/**" build', { stdio: "inherit" });
 
 console.log("合并打包结果");
 await fs.rm("dist", { recursive: true, force: true });

@@ -446,9 +446,7 @@ export default {
 							return 5;
 						}
 					}
-					if (
-						player.countCards("h", card => get.color(card) === "black" && ["wuxie", "caochuan"].includes(card))
-					) {
+					if (player.countCards("h", card => get.color(card) === "black" && ["wuxie", "caochuan"].includes(card))) {
 						return 5;
 					}
 					return 2;
