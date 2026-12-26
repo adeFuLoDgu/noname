@@ -197,13 +197,13 @@ export default {
 			},
 			result: {
 				target(player, target) {
-					const QizhenCards = Array.from(ui.discardPile.childNodes).filter(card => isJiubianQizhen(card));
+					const QizhenCards = Array.from(ui.discardPile.childNodes).filter(card => get.cardtag(card, "gz_qizhen"));
 					const jiuzhouding = QizhenCards.filter(card => card.name === "jiuzhouding");
 					if (QizhenCards.length > 0) {
-						if (jiuzhouding.length > 0 && player.countCards("h", ["sha", "shunshou"]) > 0 && target.countCards("e", card => isJiubianQizhen(card)) < 3) {
+						if (jiuzhouding.length > 0 && player.countCards("h", ["sha", "shunshou"]) > 0 && target.countCards("e", card => get.cardtag(card, "gz_qizhen")) < 3) {
 							return -1;
 						}
-						return 1 + player.countCards("e", card => isJiubianQizhen(card));
+						return 1 + player.countCards("e", card => get.cardtag(card, "gz_qizhen"));
 					} else if (QizhenCards.length <= 0) {
 						return -0.5;
 					}
